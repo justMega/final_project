@@ -1,0 +1,16 @@
+cnn_raw_s1 on test (raw recordings, 700 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle       140        0        0        0        0
+  square         0      140        0        0        0
+triangle         0        0      140        0        0
+  stroke         0        0        2      110       28
+    idle         4        2        7        1      126
+
+   class  precision  recall
+  circle      97.2   100.0
+  square      98.6   100.0
+triangle      94.0   100.0
+  stroke      99.1    78.6
+    idle      81.8    90.0

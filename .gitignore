@@ -1,0 +1,76 @@
+# ---- Python ----
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ---- Vivado: generated, rebuilt from *.srcs + *.xpr ----
+.Xil/
+*.cache/
+*.gen/
+*.hw/
+*.ip_user_files/
+*.runs/
+*.sim/
+*.jou
+*.log
+*.str
+/vivado_part/bd_backup/
+/vivado_part/cnn_raw_full_wrapper.xsa
+/vivado_part/design_3_wrapper.xsa
+/hd_visual/
+
+# ---- Vitis: generated ----
+/vitis_part/_ide/
+/vitis_part/archive.zip
+/vitis_part/*_platform/
+/vitis_part/nn_test/
+/vitis_part/*/_ide/
+/vitis_part/*/build/
+/vitis_part/*/.cache/
+compile_commands.json
+.clangd
+/vitis_part/.rigel_lopper/
+# HLS output folders (<component>/<component>/): keep only the synthesis summary,
+# which py_code/compare_models.py reads
+/vitis_part/*/*/logs/
+/vitis_part/*/*/reports/
+/vitis_part/*/*/*_summary
+/vitis_part/*/*/*.zip
+/vitis_part/*/*/vitis-comp.json
+/vitis_part/*/*/hls/**
+!/vitis_part/*/*/hls/**/
+!/vitis_part/*/*/hls/syn/report/csynth.xml
+
+# ---- Course material, archives, local tools ----
+/MiniProject.pdf
+/final_project.zip
+graphify-out/
+.claude/
+.vscode/
+
+# ---- Video production (footage, narration, title cards, old scripts) ----
+/video_part/
+/py_code/make_*_animation.py
+/py_code/make_title_card*.py
+/py_code/edit_*_frames.py
+/py_code/enhance_narration.py
+/py_code/results/ch3_anim_data.npz
+# photo with a recognisable face
+/docs/video/image/grip_frame.jpg
+/docs/video/_brief.md
+/docs/video/proofreading_log.md
+/docs/video/video_script_before_fix.md
+/docs/video/v1_youtube_style/
+
+# ---- Dry runs / superseded results ----
+/py_code/shape_cnn.pt
+/py_code/results/fpga/fake/
+/py_code/results/fpga/before_gapfix/
+
+# ---- LaTeX ----
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz

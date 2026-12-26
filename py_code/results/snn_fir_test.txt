@@ -1,0 +1,16 @@
+snn_fir on test (fir recordings, 700 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle       129       10        0        0        1
+  square         0      136        4        0        0
+triangle        10       41       89        0        0
+  stroke         2       43        0       78       17
+    idle         4        7        8        5      116
+
+   class  precision  recall
+  circle      89.0    92.1
+  square      57.4    97.1
+triangle      88.1    63.6
+  stroke      94.0    55.7
+    idle      86.6    82.9

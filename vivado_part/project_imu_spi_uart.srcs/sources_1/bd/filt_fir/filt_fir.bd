@@ -1,0 +1,213 @@
+{
+  "design": {
+    "design_info": {
+      "boundary_crc": "0xB194E92B0E11D24B",
+      "device": "xc7z020clg400-1",
+      "gen_directory": "../../../../project_imu_spi_uart.gen/sources_1/bd/filt_fir",
+      "name": "filt_fir",
+      "rev_ctrl_bd_flag": "RevCtrlBdOff",
+      "synth_flow_mode": "Hierarchical",
+      "tool_version": "2026.1",
+      "validated": "true"
+    },
+    "design_tree": {
+      "fir_compiler_0": "",
+      "fir_sat16_0": ""
+    },
+    "ports": {
+      "clk": {
+        "type": "clk",
+        "direction": "I",
+        "parameters": {
+          "ASSOCIATED_RESET": {
+            "value": "rst_n"
+          },
+          "CLK_DOMAIN": {
+            "value": "filt_raw_inst_0_clk"
+          },
+          "FREQ_HZ": {
+            "value": "1893939"
+          },
+          "FREQ_TOLERANCE_HZ": {
+            "value": "0"
+          },
+          "INSERT_VIP": {
+            "value": "0"
+          },
+          "PHASE": {
+            "value": "0.0"
+          }
+        }
+      },
+      "rst_n": {
+        "type": "rst",
+        "direction": "I",
+        "parameters": {
+          "INSERT_VIP": {
+            "value": "0"
+          },
+          "POLARITY": {
+            "value": "ACTIVE_LOW"
+          }
+        }
+      },
+      "din": {
+        "direction": "I",
+        "left": "15",
+        "right": "0"
+      },
+      "din_valid": {
+        "direction": "I"
+      },
+      "dout": {
+        "direction": "O",
+        "left": "15",
+        "right": "0"
+      },
+      "dout_valid": {
+        "direction": "O"
+      }
+    },
+    "components": {
+      "fir_compiler_0": {
+        "vlnv": "xilinx.com:ip:fir_compiler:7.2",
+        "ip_revision": "27",
+        "xci_name": "filt_fir_fir_compiler_0_0",
+        "xci_path": "ip\\filt_fir_fir_compiler_0_0\\filt_fir_fir_compiler_0_0.xci",
+        "inst_hier_path": "fir_compiler_0",
+        "has_run_ip_tcl": "true",
+        "parameters": {
+          "CoefficientSource": {
+            "value": "COE_File"
+          },
+          "Coefficient_File": {
+            "value": "../../../../../../../py_code/final_project_fir_norm.coe"
+          },
+          "Coefficient_Fractional_Bits": {
+            "value": "0"
+          },
+          "Coefficient_Sets": {
+            "value": "1"
+          },
+          "Coefficient_Sign": {
+            "value": "Signed"
+          },
+          "Coefficient_Structure": {
+            "value": "Inferred"
+          },
+          "Coefficient_Width": {
+            "value": "16"
+          },
+          "DATA_Has_TLAST": {
+            "value": "Not_Required"
+          },
+          "Data_Fractional_Bits": {
+            "value": "0"
+          },
+          "Data_Sign": {
+            "value": "Signed"
+          },
+          "Data_Width": {
+            "value": "16"
+          },
+          "Filter_Architecture": {
+            "value": "Systolic_Multiply_Accumulate"
+          },
+          "Filter_Type": {
+            "value": "Single_Rate"
+          },
+          "Has_ARESETn": {
+            "value": "false"
+          },
+          "M_DATA_Has_TUSER": {
+            "value": "Not_Required"
+          },
+          "Number_Channels": {
+            "value": "6"
+          },
+          "Output_Rounding_Mode": {
+            "value": "Symmetric_Rounding_to_Infinity"
+          },
+          "Output_Width": {
+            "value": "17"
+          },
+          "Quantization": {
+            "value": "Integer_Coefficients"
+          },
+          "RateSpecification": {
+            "value": "Input_Sample_Period"
+          },
+          "S_DATA_Has_TUSER": {
+            "value": "Not_Required"
+          },
+          "SamplePeriod": {
+            "value": "16"
+          }
+        }
+      },
+      "fir_sat16_0": {
+        "vlnv": "xilinx.com:module_ref:fir_sat16:1.0",
+        "ip_revision": "1",
+        "xci_name": "filt_fir_fir_sat16_0_0",
+        "xci_path": "ip\\filt_fir_fir_sat16_0_0\\filt_fir_fir_sat16_0_0.xci",
+        "inst_hier_path": "fir_sat16_0",
+        "has_run_ip_tcl": "true",
+        "reference_info": {
+          "ref_type": "hdl",
+          "ref_name": "fir_sat16",
+          "boundary_crc": "0x0"
+        },
+        "ports": {
+          "din": {
+            "direction": "I",
+            "left": "23",
+            "right": "0"
+          },
+          "dout": {
+            "direction": "O",
+            "left": "15",
+            "right": "0"
+          }
+        }
+      }
+    },
+    "nets": {
+      "clk_1": {
+        "ports": [
+          "clk",
+          "fir_compiler_0/aclk"
+        ]
+      },
+      "din_1": {
+        "ports": [
+          "din",
+          "fir_compiler_0/s_axis_data_tdata"
+        ]
+      },
+      "din_valid_1": {
+        "ports": [
+          "din_valid",
+          "fir_compiler_0/s_axis_data_tvalid"
+        ]
+      },
+      "fir_compiler_0_m_axis_data_tdata": {
+        "ports": [
+          "fir_compiler_0/m_axis_data_tdata",
+          "fir_sat16_0/din"
+        ]
+      },
+      "fir_compiler_0_m_axis_data_tvalid": {
+        "ports": [
+          "fir_compiler_0/m_axis_data_tvalid",
+          "dout_valid"
+        ]
+      },
+      "fir_sat16_0_dout": {
+        "ports": [
+          "fir_sat16_0/dout",
+          "dout"
+        ]
+      }
+    }
+  }
+}

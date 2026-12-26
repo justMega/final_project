@@ -1,0 +1,16 @@
+snn_raw_s2 on free (raw recordings, 560 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle        53       61       13        2       11
+  square        11       54       35        0       40
+triangle        15       38       33       10       44
+  stroke        12       45       41        5       37
+    idle         0        0        0        0        0
+
+   class  precision  recall
+  circle      58.2    37.9
+  square      27.3    38.6
+triangle      27.0    23.6
+  stroke      29.4     3.6
+    idle       0.0     nan

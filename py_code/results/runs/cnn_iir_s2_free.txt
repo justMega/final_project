@@ -1,0 +1,16 @@
+cnn_iir_s2 on free (iir recordings, 560 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle        41       21       72        0        6
+  square         1       33       60        2       44
+triangle        13        6       59        3       59
+  stroke        12        6       79       10       33
+    idle         0        0        0        0        0
+
+   class  precision  recall
+  circle      61.2    29.3
+  square      50.0    23.6
+triangle      21.9    42.1
+  stroke      66.7     7.1
+    idle       0.0     nan

@@ -1,0 +1,134 @@
+{
+  "design": {
+    "design_info": {
+      "boundary_crc": "0xB194E92B0E11D24B",
+      "device": "xc7z020clg400-1",
+      "gen_directory": "../../../../project_imu_spi_uart.gen/sources_1/bd/filt_iir",
+      "name": "filt_iir",
+      "rev_ctrl_bd_flag": "RevCtrlBdOff",
+      "synth_flow_mode": "Hierarchical",
+      "tool_version": "2026.1",
+      "validated": "true"
+    },
+    "design_tree": {
+      "iir_filter_0": "",
+      "one": ""
+    },
+    "ports": {
+      "clk": {
+        "type": "clk",
+        "direction": "I",
+        "parameters": {
+          "ASSOCIATED_RESET": {
+            "value": "rst_n"
+          },
+          "CLK_DOMAIN": {
+            "value": "filt_raw_inst_0_clk"
+          },
+          "FREQ_HZ": {
+            "value": "1893939"
+          },
+          "FREQ_TOLERANCE_HZ": {
+            "value": "0"
+          },
+          "INSERT_VIP": {
+            "value": "0"
+          },
+          "PHASE": {
+            "value": "0.0"
+          }
+        }
+      },
+      "rst_n": {
+        "type": "rst",
+        "direction": "I",
+        "parameters": {
+          "INSERT_VIP": {
+            "value": "0"
+          },
+          "POLARITY": {
+            "value": "ACTIVE_LOW"
+          }
+        }
+      },
+      "din": {
+        "direction": "I",
+        "left": "15",
+        "right": "0"
+      },
+      "din_valid": {
+        "direction": "I"
+      },
+      "dout": {
+        "direction": "O",
+        "left": "15",
+        "right": "0"
+      },
+      "dout_valid": {
+        "direction": "O"
+      }
+    },
+    "components": {
+      "iir_filter_0": {
+        "vlnv": "xilinx.com:hls:iir_filter:1.0",
+        "ip_revision": "2114888056",
+        "xci_name": "filt_iir_iir_filter_0_0",
+        "xci_path": "ip\\filt_iir_iir_filter_0_0\\filt_iir_iir_filter_0_0.xci",
+        "inst_hier_path": "iir_filter_0",
+        "has_run_ip_tcl": "true"
+      },
+      "one": {
+        "vlnv": "xilinx.com:ip:xlconstant:1.1",
+        "ip_revision": "11",
+        "xci_name": "filt_iir_one_0",
+        "xci_path": "ip\\filt_iir_one_0\\filt_iir_one_0.xci",
+        "inst_hier_path": "one",
+        "has_run_ip_tcl": "true"
+      }
+    },
+    "nets": {
+      "clk_1": {
+        "ports": [
+          "clk",
+          "iir_filter_0/ap_clk"
+        ]
+      },
+      "din_1": {
+        "ports": [
+          "din",
+          "iir_filter_0/in_r_TDATA"
+        ]
+      },
+      "din_valid_1": {
+        "ports": [
+          "din_valid",
+          "iir_filter_0/in_r_TVALID"
+        ]
+      },
+      "iir_filter_0_out_r_TDATA": {
+        "ports": [
+          "iir_filter_0/out_r_TDATA",
+          "dout"
+        ]
+      },
+      "iir_filter_0_out_r_TVALID": {
+        "ports": [
+          "iir_filter_0/out_r_TVALID",
+          "dout_valid"
+        ]
+      },
+      "one_dout": {
+        "ports": [
+          "one/dout",
+          "iir_filter_0/out_r_TREADY"
+        ]
+      },
+      "rst_n_1": {
+        "ports": [
+          "rst_n",
+          "iir_filter_0/ap_rst_n"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+snn_iir on test (iir recordings, 700 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle       138        1        0        0        1
+  square         0      124       13        0        3
+triangle         1       27      109        0        3
+  stroke         0        8        0       96       36
+    idle         3        5       11        3      118
+
+   class  precision  recall
+  circle      97.2    98.6
+  square      75.2    88.6
+triangle      82.0    77.9
+  stroke      97.0    68.6
+    idle      73.3    84.3

@@ -1,0 +1,88 @@
+{
+  "design": {
+    "design_info": {
+      "boundary_crc": "0xB194E92B0E11D24B",
+      "device": "xc7z020clg400-1",
+      "gen_directory": "../../../../project_imu_spi_uart.gen/sources_1/bd/filt_raw",
+      "name": "filt_raw",
+      "rev_ctrl_bd_flag": "RevCtrlBdOff",
+      "synth_flow_mode": "Hierarchical",
+      "tool_version": "2026.1",
+      "validated": "true"
+    },
+    "design_tree": {},
+    "ports": {
+      "clk": {
+        "type": "clk",
+        "direction": "I",
+        "parameters": {
+          "ASSOCIATED_RESET": {
+            "value": "rst_n"
+          },
+          "CLK_DOMAIN": {
+            "value": "filt_raw_clk",
+            "value_src": "default"
+          },
+          "FREQ_HZ": {
+            "value": "1893939"
+          },
+          "FREQ_TOLERANCE_HZ": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "INSERT_VIP": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "PHASE": {
+            "value": "0.0",
+            "value_src": "default"
+          }
+        }
+      },
+      "rst_n": {
+        "type": "rst",
+        "direction": "I",
+        "parameters": {
+          "INSERT_VIP": {
+            "value": "0",
+            "value_src": "default"
+          },
+          "POLARITY": {
+            "value": "ACTIVE_LOW"
+          }
+        }
+      },
+      "din": {
+        "direction": "I",
+        "left": "15",
+        "right": "0"
+      },
+      "din_valid": {
+        "direction": "I"
+      },
+      "dout": {
+        "direction": "O",
+        "left": "15",
+        "right": "0"
+      },
+      "dout_valid": {
+        "direction": "O"
+      }
+    },
+    "nets": {
+      "din_1": {
+        "ports": [
+          "din",
+          "dout"
+        ]
+      },
+      "din_valid_1": {
+        "ports": [
+          "din_valid",
+          "dout_valid"
+        ]
+      }
+    }
+  }
+}

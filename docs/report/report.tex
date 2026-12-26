@@ -1,0 +1,360 @@
+% Limit from the assignment: at most 5 pages (PDF).
+% Upload this file together with the imgs/ folder. Compiles with pdfLaTeX.
+\documentclass[9pt,a4paper,twocolumn]{extarticle}
+\usepackage[T1]{fontenc}      % also makes < and > print correctly in text
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{amsmath}
+\usepackage[margin=1.5cm,columnsep=0.6cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\graphicspath{{imgs/}}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=*,nosep}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage[compact]{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+
+\title{\vspace{-1.2cm}\textbf{FPGA-Accelerated Hand-Gesture Recognition Using IMU Data: Comparing CNNs and SNNs}}
+\author{SDU Mini Project 2026 $\cdot$ Board: PYNQ-Z2 (Zynq-7020, xc7z020clg400-1)\\
+Video: [VIDEO LINK] $\cdot$ Code: [CODE LINK]} % TODO: insert both links
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+The task is to classify hand-drawn gestures (circle, square, triangle, left-to-right stroke and idle) from a hand-held IMU, with inference in the programmable logic (PL) of a Zynq-7020. Two networks are compared: a convolutional network (CNN) and a spiking network (SNN), each with raw, FIR-filtered and IIR-filtered input. That gives six configurations, all evaluated on the same held-out recordings. Both networks and both filters run on the board, the live system reports gestures over UART, and the CNN and SNN can be exchanged at runtime with Dynamic Function eXchange (DFX).
+
+\section{System overview and acquisition}
+
+The project builds on assignment one, which read an LSM6DSO32 IMU over SPI in VHDL. The IMU\_CTRL state machine configures the sensor for 104 Hz output, $\pm$4 g (0.122 mg/LSB) on the accelerometer and $\pm$250 °/s (8.75 mdps/LSB) on the gyroscope. All six channels are used. An address counter and address control select the output registers to read.
+
+Two changes were made for this project:
+\begin{itemize}
+  \item \textbf{New-data gate.} The FPGA is much faster than the IMU, so without a check it would read the same sample many times. The gate first reads STATUS\_REG (0x1E) and only reads the 12 output bytes once new gyroscope and accelerometer data are flagged.
+  \item \textbf{Split BRAM controller.} IMU\_LH\_combine joins the low and high bytes into six signed 16-bit samples, and a separate writer stores them in BRAM. This left room to insert a filter between the two blocks.
+\end{itemize}
+
+One frame is six 32-bit BRAM words (word index $6k + c$, sample in the low 16 bits). The measured frame rate is \textbf{98.23 Hz} rather than the nominal 104 Hz. The read-out does not cause this difference: one SPI byte takes 28 clocks, so the status byte and 12 data bytes take about 0.19 ms of the 10.2 ms sample period. The sensor's own output rate is therefore below nominal. Times in this report use the measured rate; the filters were designed for the nominal rate (Section~\ref{sec:filters}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{live_point.png}
+  \caption{Live block design. Static part: SPI acquisition, frame gate, IMU\_LH\_combine, ring buffer, AXI GPIO, PS. Two DFX partitions: \texttt{filt\_0} (raw/FIR/IIR) and \texttt{hier\_0} (six network variants behind a DFX decoupler).}
+  \label{fig:bd}
+\end{figure*}
+
+\textbf{PS/PL partition} (Fig.~\ref{fig:bd}).
+\begin{itemize}
+  \item Acquisition, filtering, buffering, normalization and spike encoding, and inference all run in the PL.
+  \item The ARM (PS) only schedules the kernel, applies the gesture rule, sends the UART messages and loads partial bitstreams over PCAP.
+  \item The acquisition chain, the filter partition and the ring-buffer writer run on a divided clock of about 1.894 MHz (125 MHz / 66).
+  \item The kernels and the AXI interconnect run at 100 MHz.
+  \item The true dual-port BRAM is the clock-domain crossing: port B is written on the slow clock, port A is read at 100 MHz.
+\end{itemize}
+
+\section{Dataset and protocol}
+
+\textbf{Capture.} A capture button starts a recording of 416 frames (4.24 s at the measured rate). The recording is sent to the PC over UART, and the system waits for the next press.
+
+\textbf{Protocol.}
+\begin{itemize}
+  \item The board is held with a fixed grip, and shapes are drawn in a vertical plane with a stiff wrist, from a fixed start point and clockwise. This keeps class signatures consistent across users.
+  \item A shape takes about 1.5--2.5 s to draw. Each recording starts with about 1 s still, so the filter transient settles before the motion.
+  \item Idle has five variants, for example picking the board up and putting it down, an abandoned start, and holding still. These make the idle class realistic.
+\end{itemize}
+
+\textbf{Users and recordings.}
+\begin{itemize}
+  \item Four users (A--D) recorded two cued sessions on one day. In each session every user performed every class 10 times, in random order, giving 20 per class and user.
+  \item A third, freestyle session (5 per shape and user, no idle) is kept for robustness tests only.
+  \item In total: 480 recordings, 400 cued (80 per class) and 80 freestyle. Only raw data were recorded; the filters are applied afterwards with bit-exact models (Section~\ref{sec:filters}).
+\end{itemize}
+
+\textbf{Split and leakage control.}
+\begin{itemize}
+  \item User C is the test set (100 recordings, never used for training or model selection), so test accuracy is a new-user result.
+  \item The recordings of users A, B and D are split 60/40 into training and validation, stratified by class.
+  \item All splits are per recording and made before windowing.
+\end{itemize}
+
+\textbf{Windowing and normalization.}
+\begin{itemize}
+  \item Window: 256 frames (2.61 s), so a complete gesture fits. Hop: 26 frames (265 ms), so a new prediction arrives 3.78 times per second.
+  \item This gives 700 test windows and 840 validation windows. Each window takes its recording's label.
+  \item Per-channel mean and standard deviation are fitted on the training set only.
+\end{itemize}
+
+\textbf{Augmentation.} Same random 3-D rotation for gyro and accel ($\pm$15°), time stretch 0.8--1.2 (p = 0.5), time shift, scaling and jitter.
+
+\section{FIR and IIR filters}
+\label{sec:filters}
+
+\textbf{Specification.} On the training data, 95\,\% of the gesture power lies below 8 Hz. The specification, for the nominal sampling rate of 104 Hz, is therefore a low-pass with:
+\begin{itemize}
+  \item passband 10 Hz (1 dB ripple),
+  \item stopband 20 Hz (40 dB),
+  \item unity DC gain, so the gravity offset is preserved.
+\end{itemize}
+At the measured 98.23 Hz the same coefficients place these edges at 9.45 Hz and 18.9 Hz, still above the gesture band. Both filters were designed in MATLAB Filter Designer and are causal alternatives placed before normalization, windowing and spike encoding (Table~\ref{tab:filters}, Figs.~\ref{fig:traces} and~\ref{fig:response}). The raw path costs 18 LUT and 1 FF for comparison.
+
+\begin{table*}[t]
+  \centering
+  \small
+  \caption{Filter designs. Frequencies in the noise row refer to the 104 Hz design rate; delays use the measured rate.}
+  \label{tab:filters}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.0cm}LL@{}}
+    \toprule
+     & FIR & IIR \\
+    \midrule
+    Design & equiripple, 19 taps, linear phase & elliptic, order 4, 2 biquads (DF-I) \\
+    Coefficients & Q1.15, normalized to DC gain 1 & Q2.16 \\
+    Datapath & Vivado FIR Compiler, 6 channels time-multiplexed, rounding + clamp to int16 & Vitis HLS, AXI-Stream, 48-bit accumulation, 26-bit state, round + saturate to int16 \\
+    State & inside the IP & 6 per-channel state sets in registers, selected by a channel counter, cleared by reset \\
+    Group delay & 9 samples = 92 ms & 36 ms at DC, up to 66 ms at 8 Hz \\
+    Worst-case stopband gain & $-$41 dB & $-$39 dB (1 dB short of the specification) \\
+    Measured noise 20--52 Hz / gesture band 0.5--8 Hz & $-$42 dB / within 0.25 dB & $-$42 dB / within 0.25 dB \\
+    PL cost (filter partition, post-route) & 130 LUT, 156 FF, 1 DSP & 721 LUT, 2,149 FF, 4 DSP \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\textbf{Fixed point and stability.}
+\begin{itemize}
+  \item The FIR output is clamped rather than wrapped. A fast turn at the gyroscope's full range can make the filter overshoot, and a wrap would flip the sign.
+  \item After quantization the largest IIR pole radius is 0.94, so the IIR is stable.
+  \item Bit-exact Python models of both hardware filters reproduce the hardware output on all 480 recordings. The FIR was additionally checked in an xsim testbench.
+  \item Offline, each recording starts in the steady state of its first sample, and no state is carried across recordings. On the board, the filter state is cleared when the filter partition is swapped.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{02_traces_raw_fir_iir.png}
+  \caption{Same user-C circle, raw / FIR / IIR (bit-exact models). Both filters remove the fast jitter and keep the motion; the FIR lags more.}
+  \label{fig:traces}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{04_filter_response.png}
+  \caption{Magnitude and group delay of the deployed fixed-point filters, with the training gesture spectrum shaded. The frequency axis assumes the 104 Hz design rate.}
+  \label{fig:response}
+\end{figure}
+
+\textbf{Selected live filter: IIR.}
+\begin{itemize}
+  \item It has the same measured noise attenuation as the FIR with clearly less group delay (36--66 ms vs 92 ms). This is a signal-delay argument: the CNN's end-to-end response is not faster with the IIR (Section~\ref{sec:results}).
+  \item On the board its accuracy is within 2 points of the other inputs. Across training seeds the filter differences are about the size of the seed spread, so accuracy does not decide the choice.
+  \item It costs about 590 LUTs and 3 DSPs more than the FIR, which is small on a device with 53,200 LUTs and 220 DSPs.
+\end{itemize}
+
+\section{Networks and HLS accelerators}
+
+\subsection{Models and training}
+
+\textbf{CNN.}
+\begin{itemize}
+  \item Architecture: three 1-D convolutions (kernel 5, padding 2, ReLU) with 8, 16 and 32 channels, max-pooling by 4 after the first two, global average pooling, and a fully connected layer 32$\rightarrow$5.
+  \item Size: 3,661 parameters (7.3 kB). This is small enough to keep all weights on chip and to allow a sequential datapath (144 k MAC per window).
+  \item Training: cross-entropy loss, Adam (lr 3e-3, weight decay 1e-3), batch 16, 300 epochs.
+\end{itemize}
+
+\textbf{SNN.}
+\begin{itemize}
+  \item \textbf{Encoding.} A signed delta encoder keeps a reference per channel. When the signal rises one threshold above the reference it emits an UP spike, when it falls one threshold below it emits a DOWN spike, and the reference then moves one threshold. Six channels therefore give 12 spike inputs, and a constant offset such as gravity produces no spikes. The threshold is 0.1 standard deviations of each channel.
+  \item \textbf{Neurons.} Two layers of 64 leaky integrate-and-fire neurons, with $\beta = 1 - 1/16$ (a shift and subtract in hardware), threshold 1 and reset by subtraction.
+  \item \textbf{Time.} T = 256 steps, one per frame, so the time steps are not extra samples.
+  \item \textbf{Readout.} Five non-spiking leaky integrators ($\beta = 1 - 1/64$); the class is the largest membrane summed over time. A spike-count readout plateaued at about 55\,\% validation accuracy, so it was replaced.
+  \item \textbf{Training.} Direct training with surrogate gradients (snnTorch, fast sigmoid, slope 25), Adam 3e-3 with a cosine schedule, batch 128, keeping the best validation epoch.
+\end{itemize}
+
+\textbf{Protocol for all six configurations.}
+\begin{itemize}
+  \item Each configuration is trained with 3 seeds on the identical split.
+  \item The seed with the best validation accuracy is exported. The test set is never used for selection.
+  \item Filtered configurations are trained and evaluated on the bit-exact filter outputs, so training and deployment match.
+\end{itemize}
+
+\textbf{Trade-off study} (Fig.~\ref{fig:tradeoff}). The SNN was trained with encoder thresholds from 0.05 to 0.8 (3 seeds each, validation set). Spikes per window fall from about 4,300 to 2,300, while validation accuracy stays between 85.5 and 88\,\%. These differences are about the size of the seed spread. At 0.4 the network uses about a quarter fewer spikes than the deployed 0.1, with similar accuracy. The value 0.1 was fixed before the study.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.9\columnwidth]{06_snn_tradeoff.png}
+  \caption{SNN encoder threshold vs validation accuracy (mean $\pm$ sd, 3 seeds) and spikes per window.}
+  \label{fig:tradeoff}
+\end{figure}
+
+\subsection{HLS datapaths and interface}
+
+\textbf{Interface (identical for all six IPs).}
+\begin{itemize}
+  \item An AXI4 master (1,536 words) reads the window directly from the BRAM.
+  \item AXI4-Lite carries control (0x00), the window address (0x10), the prediction (0x1C) and the logits (0x40).
+  \item The PS copies no data; it writes the address, starts the kernel and polls for done.
+  \item Because the register map is identical, all six variants are interchangeable in one DFX partition.
+\end{itemize}
+
+\textbf{CNN datapath.}
+\begin{itemize}
+  \item Stages with on-chip buffers: load + normalize $\rightarrow$ conv1 $\rightarrow$ pool $\rightarrow$ conv2 $\rightarrow$ pool $\rightarrow$ conv3 $\rightarrow$ global average + FC + argmax.
+  \item Normalization happens in the load stage, so the PS passes raw or filtered integers.
+  \item Each convolution pipelines its inner loop at II = 1 with one multiplier, so one MAC per clock. This is a deliberate area-for-latency choice that fits easily in the 265 ms hop.
+  \item Formats: weights \texttt{ap\_fixed<16,2>}, activations \texttt{<18,9>}, accumulators \texttt{<32,12>}.
+  \item Verification found an overflow in the global-average sum, which was fixed by widening it to \texttt{<32,16>}.
+\end{itemize}
+
+\textbf{SNN datapath.}
+\begin{itemize}
+  \item Each time step runs: encoder $\rightarrow$ FC 12$\rightarrow$64 $\rightarrow$ LIF $\rightarrow$ FC 64$\rightarrow$64 $\rightarrow$ LIF $\rightarrow$ FC 64$\rightarrow$5 $\rightarrow$ integrator.
+  \item A synapse adds its weight only if its input spiked, so the network needs no multipliers.
+  \item The encoder threshold is stored in raw units (threshold $\times$ std), so no normalization is needed.
+  \item All neuron state stays on chip; the small arrays are partitioned into registers.
+  \item Formats: membranes \texttt{<24,8>}, spikes 1 bit, output sum \texttt{<40,16>}.
+  \item The loops visit every synapse at every step, so the latency does not depend on spike activity.
+\end{itemize}
+
+\textbf{Verification.}
+\begin{itemize}
+  \item A Python script replays the test windows over UART and loads each variant's partial bitstream in turn.
+  \item On the identical 700 test windows, each of the three CNN variants matches PyTorch on 100\,\% of predictions, and each of the three SNN variants on 99.86\,\% (one window differs per variant).
+  \item Board-measured latency from kernel start to done, normalization and encoding included: CNN 1.476 ms, SNN 13.749 ms (mean of 700 windows; the spread is below 1 µs). The HLS synthesis estimates agree within 0.3\,\%: 147,201 cycles (1.472 ms) and 1,378,084 cycles (13.781 ms) at 100 MHz.
+\end{itemize}
+
+\section{Live system and DFX}
+
+\textbf{Ring buffer.} Every filtered frame is written into a ring of 512 frames in BRAM. The first 256 frames are written a second time as a mirror, so any 256-frame window is one contiguous range and the kernel reads it in a single burst. A 32-bit frame counter reaches the PS through AXI GPIO.
+
+\textbf{PS loop.} Every 26 frames the PS runs the kernel on the newest window and sends a binary message over UART at 921,600 baud. The window message contains the sequence number, end frame (the timestamp), prediction and the 5 logits, kernel ticks and PS ticks, skipped hops, and the model id, which also identifies the active filter.
+
+\textbf{Gesture rule.} Three consecutive equal non-idle windows produce a gesture message (sequence number, end frame, model id, class), followed by a 104-frame refractory period.
+
+\textbf{Runtime swaps.} Both partitions are built with RESET\_AFTER\_RECONFIG.
+\begin{itemize}
+  \item \textbf{Network swap.} The PS sets the decoupler, loads the partial bitstream (about 975 kB) over PCAP in 7.9 ms and releases the decoupler. The hardware resets the partition at the end of the load, so no software reset is needed. The ring buffer keeps filling during the swap.
+  \item \textbf{Filter swap.} The PS holds the ring buffer and the filter in reset, loads the filter partial, releases the reset and waits for 256 new frames. The samples during the swap are deliberately discarded, so no stale filter state reaches a window.
+  \item \textbf{Demonstration.} The live demonstration (video) runs IIR + CNN, swaps to IIR + SNN, and swaps back to the CNN.
+\end{itemize}
+
+\textbf{Rates and dropped samples.}
+\begin{itemize}
+  \item In the live runs the frame step between consecutive windows was always exactly 26, and no window was skipped (IIR + CNN 2,136 windows, IIR + SNN 356 windows). No stored frame was therefore lost between the ring buffer and the predictions.
+  \item The frame counter cannot show samples missed before it. There the evidence is timing: the gate polls the status register about every 15 µs and reads a frame in 0.19 ms, far less than the 10.2 ms sample period.
+  \item Sampling is 98.23 Hz and the prediction rate is 3.78 Hz.
+  \item The PS spends kernel time + 3 µs per window, which uses 0.6\,\% (CNN) and 5.2\,\% (SNN) of the 265 ms hop.
+\end{itemize}
+
+\textbf{End-to-end response.} The response is measured from motion onset to gesture event by offline replay of the deployed models with bit-exact filters. It includes window filling, hop quantization, filter delay, compute and the UART message. Medians are 755 / 826 / 841 ms for the CNN and 1,113 / 1,368 / 1,241 ms for the SNN (raw / FIR / IIR).
+
+\section{Results and comparison}
+\label{sec:results}
+
+All six configurations use the same 700 windows of user C, idle included (Table~\ref{tab:results}, Fig.~\ref{fig:accuracy}). SW = mean $\pm$ standard deviation of 3 seeds; FPGA = deployed seed on the board.
+
+\begin{table*}[t]
+  \centering
+  \small
+  \caption{CNN and SNN side by side. Triples are raw / FIR / IIR.}
+  \label{tab:results}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}LL@{}}
+    \toprule
+     & CNN & SNN \\
+    \midrule
+    FPGA test accuracy & 97.7 / 96.1 / 96.7\,\% & 88.4 / 87.0 / 86.6\,\% \\
+    SW test accuracy (3 seeds) & 95.7 $\pm$ 2.0 / 96.7 $\pm$ 0.5 / 93.9 $\pm$ 2.6\,\% & 86.3 $\pm$ 2.4 / 85.8 $\pm$ 2.5 / 87.4 $\pm$ 0.7\,\% \\
+    Idle recall (FPGA) & 92.1 / 85.0 / 90.0\,\% & 80.7 / 82.1 / 82.9\,\% \\
+    HW--SW prediction agreement, each variant & 100\,\% & 99.86\,\% \\
+    Parameters / weight storage & 3,661 / 7.3 kB & 5,317 / 10.6 kB \\
+    Precision & w \texttt{<16,2>}, act \texttt{<18,9>}, acc \texttt{<32,12>} & w \texttt{<16,2>}, mem \texttt{<24,8>}, spikes 1 bit \\
+    Input window & 256 frames $\times$ 6 ch = 2.61 s & same; T = 256 steps \\
+    Ops per window & 144 k MAC & 1.33 M synaptic ops dense (event-driven 12--13\,\%) \\
+    Kernel latency / throughput (measured) & 1.48 ms / 678 windows/s & 13.75 ms / 73 windows/s \\
+    LUT / FF / BRAM36 / DSP (partition, raw) & 2,083 / 2,562 / 8 / 6 & 2,613 / 2,828 / 6.5 / 0 \\
+    Power / energy per classification (estimate, raw) & about 48 mW / 71 µJ & about 38 mW / 522 µJ \\
+    Median end-to-end response & 755 / 826 / 841 ms & 1,113 / 1,368 / 1,241 ms \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{cmp_accuracy.png}
+  \caption{Accuracy of the six configurations, software (3 seeds) vs FPGA, on the test set and the freestyle set. The dashed 20\,\% line is a uniform guess over five classes; always answering one shape scores 25\,\% on the freestyle set.}
+  \label{fig:accuracy}
+\end{figure}
+
+\textbf{Measurement conventions.}
+\begin{itemize}
+  \item Clock 100 MHz, batch size 1.
+  \item Latency is timed with the PS global timer from kernel start to done. The window is already in BRAM, and normalization and encoding are included. Acquisition, filter and UART are not included.
+  \item Resources are for the reconfigurable partition after routing. The filters are reported separately (Section~\ref{sec:filters}).
+  \item Power is a vectorless Vivado estimate with a 12.5\,\% toggle rate. It is not measured.
+\end{itemize}
+
+\textbf{Errors} (Fig.~\ref{fig:confusion}).
+\begin{itemize}
+  \item The CNN keeps every gesture at 96\,\% recall or more. Its errors are mostly idle windows taken for a gesture, because some idle variants contain real motion.
+  \item The SNN confuses square and triangle in both directions, and stroke leaks into idle. Because the delta encoder sees only changes, the corner-based shapes are harder to separate.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{cmp_confusion_hw.png}
+  \caption{FPGA confusion matrices, test set.}
+  \label{fig:confusion}
+\end{figure}
+
+\textbf{Filter effect vs model effect.}
+\begin{itemize}
+  \item \textbf{Accuracy.} Filtering changes the accuracy of the deployed seeds by at most 2 points, and the 3-seed means by at most 2.8 points. The seed standard deviation reaches 2.6 points, and the order of the filters differs between the two rows of Table~\ref{tab:results}. With 3 seeds, no filter is therefore shown to be better for either network.
+  \item \textbf{Spikes.} Filtering lowers the number of encoder spikes per window from 809 (raw) to 752 (FIR) and 732 (IIR), but this gives no consistent accuracy loss.
+  \item \textbf{CNN response.} The median grows by 71 ms (FIR) and 87 ms (IIR). The IIR's lower group delay thus does not show up as a faster response. Responses are quantized to the 265 ms hop, too coarse to resolve a filter difference of 25--55 ms: for the same recording, the median change is zero with either filter.
+  \item \textbf{SNN response.} The median grows by 254 ms (FIR) and 127 ms (IIR), more than the group delay. This points to a model effect; a likely cause is that smoothing gives fewer early spikes, so the network needs more windows to commit.
+  \item \textbf{Hardware.} The network hardware is essentially the same for all three inputs (CNN 2,069--2,083 LUTs, SNN 2,613--2,754 LUTs). The filter's own cost is listed in Table~\ref{tab:filters}.
+\end{itemize}
+
+\textbf{Energy.} Spike sparsity does not translate into an advantage here. The SNN runs 9$\times$ longer at similar estimated power, so it needs about 7$\times$ more estimated energy per classification. An event-driven kernel that processes only the 12--13\,\% active synapses would be required to exploit the sparsity.
+
+\textbf{Robustness (separate protocol, Fig.~\ref{fig:robustness}).} The deployed models were tested in software on transformed user-C recordings.
+\begin{itemize}
+  \item \textbf{Speed.} Inside the trained range (0.8--1.2) both networks hold. At 1.5$\times$ slower the CNN drops to 82--85\,\% and the SNN to 65--73\,\%.
+  \item \textbf{Tilt about x or y by 45°.} Gravity moves between the accelerometer axes. The CNN collapses to 34--44\,\%, while the SNN keeps 51--73\,\%, because delta encoding ignores constant offsets.
+  \item \textbf{Rotation about z.} Gravity is unchanged, and the CNN is the more robust network (raw CNN 95\,\% at 45°).
+  \item \textbf{Freestyle.} Freestyle drawing from all users gives 22--28\,\% on the board for every configuration. The set has four equally frequent shapes and no idle, so always answering one shape would score 25\,\%. The models learned the cued way of drawing.
+\end{itemize}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{11_robustness_video.png}
+  \caption{Robustness to drawing speed, rotation about x, y and z, and freestyle execution.}
+  \label{fig:robustness}
+\end{figure*}
+
+\section{Conclusion and limitations}
+
+\textbf{Preferred model.} For the tested setup the CNN is preferable. On the board it is about 9--10 points more accurate and about 9$\times$ faster than the SNN, and by the vectorless estimate it needs about 7$\times$ less energy per classification. It uses about 500 fewer LUTs than the SNN, but 6 DSP slices.
+
+\textbf{Where the SNN has merit.} It uses no DSPs and tolerates tilt better thanks to delta encoding. Its sparse activity would only pay off with an event-driven datapath, which this design does not have.
+
+\textbf{Filter.} The IIR is the deployed live filter because it has lower group delay than the FIR at equal measured noise attenuation. Neither an accuracy gain nor a faster CNN response was demonstrated for it.
+
+\textbf{Limitations.}
+\begin{itemize}
+  \item \textbf{Freestyle generalization.} Freestyle execution is no better than a constant guess; more varied recordings from more users are needed.
+  \item \textbf{False gesture events.} Idle movements cause false gesture events on 15--35\,\% of idle recordings in replay, and 7.5--47.5\,\% of gesture recordings trigger one before the motion starts. Occasionally a gesture is reported twice. A confidence threshold or a longer confirmation run would reduce this at the cost of response time.
+  \item \textbf{Energy.} Energy is estimated, not measured.
+  \item \textbf{Scope.} Conclusions are limited to four users with one held-out user.
+\end{itemize}
+
+\textbf{Next steps.} Record more varied data, implement an event-driven SNN kernel, and measure power on the board.
+
+\end{document}

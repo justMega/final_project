@@ -1,0 +1,16 @@
+cnn_fir_s3 on free (fir recordings, 560 windows)
+
+confusion matrix (rows = true, cols = predicted)
+            circle   square triangle   stroke     idle
+  circle        49       38        4        2       47
+  square         1       51       14        3       71
+triangle        16       47        4        6       67
+  stroke        26       28       31        5       50
+    idle         0        0        0        0        0
+
+   class  precision  recall
+  circle      53.3    35.0
+  square      31.1    36.4
+triangle       7.5     2.9
+  stroke      31.2     3.6
+    idle       0.0     nan

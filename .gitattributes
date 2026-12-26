@@ -1,0 +1,7 @@
+* text=auto
+*.bin binary
+*.bit binary
+*.xsa binary
+*.pt binary
+*.npz binary
+*.png binary
